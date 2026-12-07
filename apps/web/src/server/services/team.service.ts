@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { env } from "@/env";
 import type { MemberRole } from "@/generated/prisma/client";
-import { can, canChangeRole, canManageMember } from "@/lib/permissions";
+import { can, canChangeRole, canManageMember, canTransferOwnership } from "@/lib/permissions";
 import {
   INVITES_PER_DAY,
   INVITE_TTL_DAYS,
@@ -109,6 +109,7 @@ export async function getTeamOverview(
       isYou,
       isOwner: m.role === "OWNER",
       manageable: canManageMember(workspace.role, m.role, { isSelf: isYou }),
+      canMakeOwner: canTransferOwnership(workspace.role, m.role, { isSelf: isYou }),
     };
   });
   // The Owner first, then everyone in the order they joined.
@@ -395,6 +396,36 @@ export async function removeMember(
     where: { id: target.userId, currentWorkspaceId: target.workspaceId },
     data: { currentWorkspaceId: null },
   });
+
+  return {
+    name: target.user.name?.trim() || target.user.email,
+    workspaceName: target.workspace.name,
+  };
+}
+
+/**
+ * Hands the Owner role to another member of the actor's workspace; the actor becomes an Admin.
+ * Only the Owner may (`workspace.manage`), and only to someone already on the team — ownership is
+ * never granted by invitation. Sessions are untouched: both roles are re-read on the next request.
+ */
+export async function transferOwnership(
+  actorUserId: string,
+  membershipId: string,
+): Promise<{ name: string; workspaceName: string }> {
+  const id = parseOrThrow(z.string().min(1).max(64), membershipId);
+  const target = await memberships.findMembershipForActor(id, actorUserId);
+  if (!target) throw notFound("That member is no longer on the team.");
+  const isSelf = target.userId === actorUserId;
+  if (!canTransferOwnership(target.actorRole, target.role, { isSelf })) {
+    throw forbidden(
+      target.actorRole !== "OWNER"
+        ? "Only the Owner can transfer ownership."
+        : "You’re already the Owner.",
+    );
+  }
+
+  const ok = await memberships.transferOwnership(target.workspaceId, actorUserId, id);
+  if (!ok) throw notFound("Ownership couldn’t be transferred. Refresh the page and try again.");
 
   return {
     name: target.user.name?.trim() || target.user.email,

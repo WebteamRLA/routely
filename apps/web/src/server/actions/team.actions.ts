@@ -92,6 +92,18 @@ export async function removeMemberAction(
   });
 }
 
+export async function transferOwnershipAction(
+  membershipId: string,
+): Promise<TeamActionResult<{ name: string; workspaceName: string }>> {
+  const result = await run(async () => {
+    const user = await requireUser();
+    return teamService.transferOwnership(user.id, membershipId);
+  });
+  // The actor's own role changed: the shell and every page decide controls from it.
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
 export interface WorkspaceMenu {
   currentId: string;
   workspaces: { id: string; name: string; role: string }[];

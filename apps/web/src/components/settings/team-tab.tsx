@@ -27,6 +27,7 @@ import {
   removeMemberAction,
   resendInviteAction,
   revokeInviteAction,
+  transferOwnershipAction,
 } from "@/server/actions/team.actions";
 
 /*
@@ -94,7 +95,7 @@ export function TeamTab({
   const [roleMenu, setRoleMenu] = useState<string | null>(
     initialView === "roleMenu" ? firstManageable : null,
   );
-  const [modal, setModal] = useState<"invite" | "remove" | null>(
+  const [modal, setModal] = useState<"invite" | "remove" | "owner" | null>(
     initialView === "invite" || initialView === "inviteErrors"
       ? "invite"
       : initialView === "removeMember" && firstManageable
@@ -116,6 +117,8 @@ export function TeamTab({
     initialView === "removeMember" ? firstManageable : null,
   );
   const [rmBusy, setRmBusy] = useState(false);
+  const [ownerId, setOwnerId] = useState<string | null>(null);
+  const [ownerBusy, setOwnerBusy] = useState(false);
   /** Invite rows with a resend/revoke in flight, so a double click sends once. */
   const [busyInvites, setBusyInvites] = useState<ReadonlySet<string>>(new Set());
 
@@ -218,10 +221,26 @@ export function TeamTab({
     refresh();
   }
 
+  const ownerMember = ownerId ? members.find((m) => m.id === ownerId) : undefined;
+
+  async function confirmMakeOwner() {
+    if (ownerBusy || !ownerMember) return;
+    const m = ownerMember;
+    setOwnerBusy(true);
+    const result = await transferOwnershipAction(m.id);
+    setOwnerBusy(false);
+    setModal(null);
+    setOwnerId(null);
+    if (!result.ok) return notify("Couldn’t transfer ownership", result.message);
+    notify(`${m.name} is now the Owner`, `You’re an Admin of ${team.workspaceName}.`);
+    refresh();
+  }
+
   function closeModal() {
-    if (inv.busy || rmBusy) return;
+    if (inv.busy || rmBusy || ownerBusy) return;
     setModal(null);
     setRmId(null);
+    setOwnerId(null);
   }
 
   const n = invites.length;
@@ -283,6 +302,11 @@ export function TeamTab({
                   setRoleMenu(null);
                   setRmId(m.id);
                   setModal("remove");
+                }}
+                onMakeOwner={() => {
+                  setRoleMenu(null);
+                  setOwnerId(m.id);
+                  setModal("owner");
                 }}
               />
             ))}
@@ -425,6 +449,19 @@ export function TeamTab({
         onCancel={closeModal}
         onConfirm={() => void confirmRemove()}
       />
+      <ConfirmDialog
+        open={modal === "owner" && !!ownerMember}
+        title={`Make ${ownerMember?.name ?? ""} the Owner of ${team.workspaceName}?`}
+        body={
+          ownerMember
+            ? `There’s one Owner per workspace, so you’ll become an Admin. Only ${ownerMember.name.split(" ")[0]} will be able to rename or delete the workspace, or give ownership back.`
+            : ""
+        }
+        action={ownerBusy ? "Transferring…" : "Make Owner"}
+        busy={ownerBusy}
+        onCancel={closeModal}
+        onConfirm={() => void confirmMakeOwner()}
+      />
       {notifyProp ? null : <ToastHost toast={own.toast} />}
     </>
   );
@@ -439,6 +476,7 @@ function MemberRow({
   onClose,
   onPick,
   onRemove,
+  onMakeOwner,
 }: {
   m: TeamMember;
   colors: { bg: string; ink: string };
@@ -448,6 +486,7 @@ function MemberRow({
   onClose(): void;
   onPick(role: AssignableRoleLabel): void;
   onRemove(): void;
+  onMakeOwner(): void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const editable = m.manageable;
@@ -512,6 +551,23 @@ function MemberRow({
               align="left"
               className="w-[290px] max-w-[calc(100vw-48px)]"
             >
+              {m.canMakeOwner ? (
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={false}
+                  onClick={onMakeOwner}
+                  className="flex w-full cursor-pointer items-start gap-2.5 rounded-md border-0 bg-white px-2.5 py-[9px] text-left text-[#111827] outline-none hover:bg-[#F3F4F6] focus-visible:bg-[#F3F4F6]"
+                >
+                  <span className="flex min-w-0 flex-auto flex-col gap-0.5">
+                    <span className="text-sm leading-[18px] font-semibold">Owner</span>
+                    <span className="text-[13px] leading-[17px] whitespace-normal text-[#6B7280]">
+                      Transfer ownership to {m.name.split(" ")[0]}. You’ll become an Admin.
+                    </span>
+                  </span>
+                  <span aria-hidden className="mt-px inline-flex size-4 flex-[0_0_16px]" />
+                </button>
+              ) : null}
               {ASSIGNABLE_ROLES.map((r) => {
                 const sel = r.label === m.role;
                 return (

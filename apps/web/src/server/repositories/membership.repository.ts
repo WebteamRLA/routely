@@ -124,3 +124,46 @@ export async function memberEmails(workspaceId: string, client: DbClient = db): 
   });
   return rows.map((r) => r.user.email.toLowerCase());
 }
+
+/** Thrown inside `transferOwnership`'s transaction to roll back its first write. */
+class TransferMissed extends Error {}
+
+/**
+ * Makes `toMembershipId` the Owner of `workspaceId` and the actor, who must be its Owner now, an
+ * Admin — both or neither, in one transaction.
+ *
+ * The actor is demoted first because `memberships_one_owner` allows at most one Owner: promoting
+ * first would violate it. Each write carries its own rules (the actor is the Owner; the target is
+ * another, non-Owner member of the same workspace), so a transfer that lost a race — two tabs
+ * handing ownership to two people — matches nothing in its first write and changes nothing.
+ * Returns false when either write matched nothing.
+ */
+export async function transferOwnership(
+  workspaceId: string,
+  actorUserId: string,
+  toMembershipId: string,
+): Promise<boolean> {
+  try {
+    await db.$transaction(async (tx) => {
+      const demoted = await tx.membership.updateMany({
+        where: { workspaceId, userId: actorUserId, role: "OWNER" },
+        data: { role: "ADMIN" },
+      });
+      if (demoted.count !== 1) throw new TransferMissed();
+      const promoted = await tx.membership.updateMany({
+        where: {
+          id: toMembershipId,
+          workspaceId,
+          role: { not: "OWNER" },
+          userId: { not: actorUserId },
+        },
+        data: { role: "OWNER" },
+      });
+      if (promoted.count !== 1) throw new TransferMissed();
+    });
+    return true;
+  } catch (error) {
+    if (error instanceof TransferMissed) return false;
+    throw error;
+  }
+}

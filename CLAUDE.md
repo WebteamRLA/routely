@@ -232,8 +232,14 @@ What each role may do is one pure table, **`lib/permissions.ts`** (`CAPABILITY_M
 `rolesWith`, `canDeleteExperiment`, `canManageMember`) — read it rather than restating it. In
 short: Viewers read; Editors create, edit, launch, pause and end experiments, manage share links and
 run pixel checks; Admins also manage projects, the team and the Sheets grant; only the Owner may
-rename/delete the workspace or transfer ownership (none of which is built yet). Ownership is never
-granted by invitation, nobody manages the Owner, and an Editor may delete only a DRAFT.
+rename/delete the workspace (not built yet) or transfer ownership. Ownership is never granted by
+invitation, nobody manages the Owner, and an Editor may delete only a DRAFT.
+
+**Transferring ownership** (2026-12-07): Settings → Team → a member's role dropdown → "Owner" (first item),
+shown only to the Owner (`canTransferOwnership`). `membership.repository` `transferOwnership` demotes
+the Owner to ADMIN *then* promotes the target, in one transaction — the other order violates
+`memberships_one_owner`. Both writes carry their own rules, so two concurrent transfers leave exactly
+one Owner (verified). No email is sent and no session is touched.
 
 ### Authorization is structural, not remembered
 
@@ -980,7 +986,8 @@ Working:
   every "resend link" (Google sign-in has none of its own).
 - **Workspaces and team** — personal workspace on sign-up; roles OWNER/ADMIN/EDITOR/VIEWER
   enforced in every query; invites by email (7 days, up to 10 per batch, 50 a day per workspace),
-  resend, revoke, change role, remove; invite-aware Google and password sign-up; workspace switcher.
+  resend, revoke, change role, remove, transfer ownership; invite-aware Google and password sign-up;
+  workspace switcher.
 - **Projects** — create/edit/delete with the domain and name rules; install snippet and pixel
   verification; tracking status from the site-wide hit; daily visitors and sparklines.
 - **Experiments** — Split URL (≤ 4 variants, device targeting, keep query params) and A/B test
@@ -1022,9 +1029,8 @@ Working:
   wizards' `?view=` states: **re-capture one when its screen changes.** The live visual editor has
   no screenshot (it needs a real public page carrying the snippet).
 
-**Not built:** retention for `custom_events` · workspace rename, ownership
-transfer, leaving a workspace and deleting an account (`workspace.manage` exists in the matrix with
-no action behind it) · the production Docker Compose
+**Not built:** retention for `custom_events` · workspace rename, leaving a workspace and deleting
+an account (`workspace.manage` is used only by ownership transfer so far) · the production Docker Compose
 stack and Dockerfile (only `docker-compose.dev.yml` and reference Nginx configs exist) · click /
 custom-JS / form goals · SPA route-change tracking · retention for experiment data (events,
 assignments, conversions) · Google profile name/picture on the Sheets card (would need the

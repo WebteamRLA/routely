@@ -178,7 +178,6 @@ export function SidebarAccount({
                     )}
                   >
                     <span className="min-w-0 flex-1 truncate">{w.name}</span>
-                    <span className="shrink-0 text-xs text-[#6B7280]">{w.role}</span>
                     <span aria-hidden className="inline-flex size-4 shrink-0 text-[#0070C9]">
                       {switching === w.id ? (
                         <Spinner size={16} />

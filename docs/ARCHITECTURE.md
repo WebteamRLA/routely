@@ -517,4 +517,5 @@ feature rather than stopping the server.
    more on plans where a daily cron fires anywhere within its hour.
 9. **The visual editor cannot edit yet** — the agent bundle is not written (pending the user's
    permission decision).
-10. **No workspace rename, ownership transfer, leaving a workspace or account deletion.**
+10. **No workspace rename, leaving a workspace or account deletion.** Ownership transfer exists
+    (Settings → Team, Owner only; the old Owner becomes an Admin).

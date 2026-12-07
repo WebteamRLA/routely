@@ -30,6 +30,8 @@ export interface TeamMember {
   isOwner: boolean;
   /** Whether the actor may change this member's role or remove them. */
   manageable: boolean;
+  /** Whether the actor (the Owner) may hand this member the Owner role. */
+  canMakeOwner: boolean;
 }
 
 export interface TeamInvite {

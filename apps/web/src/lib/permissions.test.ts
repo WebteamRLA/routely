@@ -9,6 +9,7 @@ import {
   canDeleteExperiment,
   canInviteAs,
   canManageMember,
+  canTransferOwnership,
   hasRole,
   rolesAtLeast,
   rolesThatCanDeleteExperiment,
@@ -96,5 +97,16 @@ describe("team management", () => {
     expect(canChangeRole("OWNER", "ADMIN", "OWNER", notSelf)).toBe(false);
     expect(canChangeRole("OWNER", "ADMIN", "VIEWER", notSelf)).toBe(true);
     expect(canChangeRole("ADMIN", "OWNER", "VIEWER", notSelf)).toBe(false);
+  });
+
+  it("lets only the Owner hand the Owner role to another member", () => {
+    for (const target of ["ADMIN", "EDITOR", "VIEWER"] as const) {
+      expect(canTransferOwnership("OWNER", target, notSelf)).toBe(true);
+      expect(canTransferOwnership("ADMIN", target, notSelf)).toBe(false);
+      expect(canTransferOwnership("EDITOR", target, notSelf)).toBe(false);
+      expect(canTransferOwnership("VIEWER", target, notSelf)).toBe(false);
+    }
+    expect(canTransferOwnership("OWNER", "OWNER", { isSelf: true })).toBe(false);
+    expect(canTransferOwnership("OWNER", "OWNER", notSelf)).toBe(false);
   });
 });

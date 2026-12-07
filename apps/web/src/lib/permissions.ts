@@ -119,3 +119,17 @@ export function canChangeRole(
 ): boolean {
   return canManageMember(actor, target, options) && next !== "OWNER";
 }
+
+/**
+ * Handing the Owner role to `target`. Only the Owner may, only to another member, and the Owner
+ * becomes an Admin in the same write: a workspace has exactly one Owner (the `memberships_one_owner`
+ * index allows at most one; the transfer keeps it at one).
+ */
+export function canTransferOwnership(
+  actor: MemberRole,
+  target: MemberRole,
+  options: { isSelf: boolean },
+): boolean {
+  if (options.isSelf || target === "OWNER") return false;
+  return can(actor, "workspace.manage");
+}

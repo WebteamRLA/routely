@@ -369,8 +369,9 @@ user intact.
 4. **A stale cookie loses the callback URL.** Proxy passes the request through because a
    cookie exists, and the layout — which cannot see the request path — redirects to a bare
    `/login`. The user reaches the right place, one step later than ideal.
-5. **No account deletion, no workspace rename, no ownership transfer, no leaving a workspace.** The
-   permission matrix reserves `workspace.manage` for the Owner, but no action uses it yet.
+5. **No account deletion, no workspace rename, no leaving a workspace.** The permission matrix
+   reserves `workspace.manage` for the Owner; only ownership transfer (Settings → Team → a member's role
+   dropdown → "Owner", the old Owner becomes an Admin) uses it so far.
 6. **Google cannot be added to a password account.** Account linking stays off (above), so
    "Continue with Google" for an address that already has a password account is refused. The other
    direction works: a Google account can add a password in Settings or through "Forgot password".
